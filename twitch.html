@@ -1,0 +1,219 @@
+html
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Rounded Twitch Chat Box</title>
+  <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      margin: 0;
+      background: transparent;
+      font-family: 'Quicksand', sans-serif;
+      display: flex;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    /* Container wrapping header and chat */
+    .chat-column {
+      display: flex;
+      flex-direction: column;
+      width: 420px;
+      gap: 8px;
+    }
+
+    /* Header box: smaller, left-aligned */
+    .chat-header-box {
+      background-color: #d1f7e8;
+      color: #264653;
+      padding: 8px 16px;
+      border-radius: 14px;
+      font-size: 16px;
+      font-weight: bold;
+      text-align: left;
+      font-family: 'Quicksand', sans-serif;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+      border: 2px dashed #b5ead7;
+    }
+
+    /* Chat wrapper with gradient border */
+    .chat-wrapper {
+      background: linear-gradient(45deg, #ffafcc, #b5ead7, #ffe066);
+      padding: 6px;
+      border-radius: 30px;
+      box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Inner chat container */
+    .chat-container {
+      background-color: #fff0f6;
+      padding: 15px;
+      border-radius: 24px;
+      max-height: 540px;
+      overflow-y: auto;
+      overflow-x: hidden;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      clip-path: inset(0 round 24px);
+    }
+
+    /* Chat message base styling */
+    .chat-message {
+      padding: 12px 18px;
+      max-width: 75%;
+      word-wrap: break-word;
+      animation: fadeIn 0.4s ease forwards;
+      opacity: 0;
+      transition: background-color 0.3s ease;
+      box-shadow: 2px 4px 8px rgba(0, 0, 0, 0.08);
+      font-size: 16px;
+      display: flex;
+      flex-direction: column;
+      border-radius: 25px;
+    }
+
+    /* Viewer messages - mint green, alternating left/right */
+    .chat-message.viewer.left {
+      align-self: flex-start;
+      text-align: left;
+      background: #d1f7e8;
+    }
+
+    .chat-message.viewer.right {
+      align-self: flex-end;
+      text-align: right;
+      background: #d1f7e8;
+    }
+
+    /* Streamer messages - soft pink, fixed left */
+    .chat-message.streamer {
+      align-self: flex-start;
+      text-align: left;
+      background: #ffe0ec;
+    }
+
+    /* Username styling */
+    .username {
+      font-weight: bold;
+      margin-bottom: 4px;
+      display: block;
+      user-select: none;
+    }
+
+    /* Message content styling */
+    .content {
+      white-space: pre-wrap;
+      color: #333;
+    }
+
+    /* Fade in animation */
+    @keyframes fadeIn {
+      to {
+        opacity: 1;
+      }
+    }
+
+    /* Scrollbar styling */
+    .chat-container::-webkit-scrollbar {
+      width: 8px;
+    }
+
+    .chat-container::-webkit-scrollbar-thumb {
+      background: #ffc9e3;
+      border-radius: 4px;
+    }
+
+    .chat-container {
+      scrollbar-width: thin;
+      scrollbar-color: #ffc9e3 transparent;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="chat-column">
+    <!-- Header -->
+    <div class="chat-header-box">your_channel_name</div>
+
+    <!-- Chat box -->
+    <div class="chat-wrapper">
+      <div class="chat-container" id="chat-container"></div>
+    </div>
+  </div>
+
+  <!-- Twitch chat connection -->
+  <script src="https://cdn.jsdelivr.net/npm/tmi.js@1.8.5/dist/tmi.min.js"></script>
+  <script>
+    const channelName = 'AkushuSukanku'; /
+    const chatContainer = document.getElementById('chat-container');
+    const maxMessages = 50;
+    let messageCount = 0;
+
+    // Pastel colors for usernames
+    const pastelColors = [
+      '#f4a261', '#e76f51', '#2a9d8f', '#264653', '#e9c46a',
+      '#a8dadc', '#ffb4a2', '#b5ead7', '#ffe066', '#6a0572',
+      '#cdb4db', '#ffafcc', '#ffc8dd', '#b5ead7', '#ffcad4'
+    ];
+
+    function getUsernameColor(name) {
+      let hash = 0;
+      for (let i = 0; i < name.length; i++) {
+        hash = name.charCodeAt(i) + ((hash << 5) - hash);
+        hash = hash & hash;
+      }
+      const index = Math.abs(hash) % pastelColors.length;
+      return pastelColors[index];
+    }
+
+    const client = new tmi.Client({
+      options: { debug: false },
+      connection: { reconnect: true, secure: true },
+      channels: [channelName]
+    });
+
+    client.connect();
+
+    client.on('message', (channel, tags, message, self) => {
+      if (self) return;
+
+      const username = tags['display-name'] || tags.username;
+      const userColor = getUsernameColor(username);
+      const isStreamer = username.toLowerCase() === channelName.toLowerCase();
+
+      const msg = document.createElement('div');
+      msg.classList.add('chat-message');
+
+      if (isStreamer) {
+        // Streamer message: soft pink, always left
+        msg.classList.add('streamer');
+      } else {
+        // Viewer message: mint green, alternate left/right
+        const viewerSide = messageCount % 2 === 0 ? 'left' : 'right';
+        msg.classList.add('viewer', viewerSide);
+      }
+
+      msg.innerHTML = `
+        <span class="username" style="color: ${userColor};">${username}</span>
+        <span class="content">${message}</span>
+      `;
+
+      chatContainer.appendChild(msg);
+      chatContainer.scrollTop = chatContainer.scrollHeight;
+
+      messageCount++;
+
+      while (chatContainer.children.length > maxMessages) {
+        chatContainer.removeChild(chatContainer.firstChild);
+      }
+    });
+  </script>
+
+</body>
+</html>
